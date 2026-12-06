@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chirp</title>
+<style>
+:root{--bg:#f0f2f5;--card:#fff;--text:#1c1e21;--mute:#65676b;--line:#dddfe2;--accent:#1877f2;--danger:#e0245e}
+@media (prefers-color-scheme:dark){:root{--bg:#18191a;--card:#242526;--text:#e4e6eb;--mute:#b0b3b8;--line:#3a3b3c;--accent:#4599ff;--danger:#ff6b8b}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+.wrap{max-width:620px;margin:0 auto;padding:12px}
+header{position:sticky;top:0;background:var(--card);border-bottom:1px solid var(--line);z-index:5}
+header .wrap{display:flex;align-items:center;justify-content:space-between;padding:10px 12px}
+h1{margin:0;font-size:1.3rem;color:var(--accent);cursor:pointer}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px}
+input,textarea{width:100%;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--text);font:inherit;margin-bottom:8px}
+button{background:var(--accent);color:#fff;border:0;border-radius:8px;padding:7px 14px;font:inherit;cursor:pointer}
+button.ghost{background:transparent;color:var(--accent);border:1px solid var(--accent)}
+button.link{background:none;color:var(--mute);padding:4px 8px}
+button.link.on{color:var(--danger)}
+.row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.left{display:flex;align-items:center;gap:10px}
+.av{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:700;flex:none;cursor:pointer}
+.av.big{width:72px;height:72px;font-size:1.8rem}
+.mute{color:var(--mute);font-size:.85rem}.err{color:var(--danger);font-size:.85rem;min-height:1.2em}
+.tabs{display:flex;gap:6px;margin-bottom:12px}
+.tabs button{flex:1;background:var(--card);color:var(--text);border:1px solid var(--line)}
+.tabs button.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+.post p{margin:8px 0;white-space:pre-wrap;word-break:break-word}
+.cm{border-top:1px solid var(--line);margin-top:8px;padding-top:8px}
+.cm .c{margin-bottom:6px}.name{font-weight:600;cursor:pointer}
+.hide{display:none}
+</style>
+</head>
+<body>
+<header><div class="wrap"><h1 onclick="go('feed')">🐦 Chirp</h1><div id="nav" class="row" style="gap:6px"></div></div></header>
+<div class="wrap" id="main"></div>
+
+<script>
+
+const mem={};
+const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch{return k in mem?mem[k]:d}},
+  set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{mem[k]=v}}};
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const COLORS=['#1877f2','#e0245e','#17a672','#f59e0b','#8b5cf6','#0ea5e9','#ef4444'];
+const color=n=>COLORS[[...n].reduce((a,c)=>a+c.charCodeAt(0),0)%COLORS.length];
+const av=(n,big)=>`<div class="av ${big?'big':''}" style="background:${color(n)}" onclick="go('profile','${esc(n)}')">${esc(n[0].toUpperCase())}</div>`;
+
+let users=store.get('users',null),posts=store.get('posts',null),me=store.get('me',null),view='feed',arg=null,filter='all';
+if(!users){
+  users={Ava:{pass:'demo',bio:'Coffee, code and cats ☕',following:['Ben']},Ben:{pass:'demo',bio:'Photographer 📷',following:['Ava']},Cleo:{pass:'demo',bio:'Hiking every weekend 🥾',following:[]}};
+  posts=[{id:1,user:'Ben',text:'Golden hour never gets old.',time:Date.now()-36e5,likes:['Ava'],comments:[{user:'Ava',text:'Beautiful!',time:Date.now()-3e6}]},
+         {id:2,user:'Ava',text:'Welcome to Chirp! Say hi 👋',time:Date.now()-72e5,likes:[],comments:[]},
+         {id:3,user:'Cleo',text:'New trail found, 12km of pure views.',time:Date.now()-18e6,likes:['Ben'],comments:[]}];
+         const MORE=[
+  ['Dina','Baker by day, bookworm by night 📚','Fresh sourdough out of the oven. The smell is unreal.',['Ava','Cleo']],
+  ['Eli','Indie game dev 🎮','Finally fixed the bug that has haunted me for three days.',['Ava','Ben']],
+  ['Faye','Travel addict ✈️','Booked a one-way ticket to Lisbon. No regrets yet.',['Ben']],
+  ['Gus','Runs marathons, eats pizza 🍕','Ran 21km this morning. Pizza is now fully earned.',['Cleo']],
+  ['Hana','Illustrator ✏️','New sketch series is up. Cats in hats, obviously.',['Ava','Dina']],
+  ['Ivan','Guitarist 🎸','Writing a song about rainy Mondays. Send help (and chords).',['Eli']],
+  ['Jade','Plant mom 🌿','My monstera just grew a new leaf and I am emotional.',['Dina','Hana']],
+  ['Kai','Surfer and coffee nerd ☕','Dawn patrol then a flat white. Best way to start a day.',['Faye','Gus']],
+  ['Luna','Stargazer 🔭','Clear sky tonight. You can see Jupiter with your bare eyes!',['Cleo','Jade']],
+  ['Max','Movie buff 🎬','Rewatching my favorite trilogy this weekend. Any other picks?',['Ben','Ivan']]
+];
+MORE.forEach(([n,bio,text,fol],i)=>{
+  if(users[n])return;
+  users[n]={pass:'demo',bio,following:fol};
+  posts.push({id:Date.now()+i,user:n,text,time:Date.now()-(i+1)*25*6e4,likes:[],comments:[]});
+});
+posts.sort((a,b)=>b.time-a.time);
+save();
+}
+function save(){store.set('users',users);store.set('posts',posts);store.set('me',me)}
+const ago=t=>{const m=Math.max(1,Math.round((Date.now()-t)/6e4));return m<60?m+'m':m<1440?Math.round(m/60)+'h':Math.round(m/1440)+'d'};
+function go(v,a){view=v;arg=a||null;render()}
+
+function login(register){
+  const n=$('un').value.trim(),p=$('pw').value;$('e').textContent='';
+  if(!/^[A-Za-z][A-Za-z0-9_]{2,15}$/.test(n))return $('e').textContent='Username: 3-16 chars, start with a letter, letters/numbers/_ only';
+  const key=Object.keys(users).find(k=>k.toLowerCase()===n.toLowerCase());
+  if(register){
+    if(key)return $('e').textContent='Username already taken';
+    if(p.length<4)return $('e').textContent='Password must be at least 4 characters';
+    users[n]={pass:p,bio:'',following:[]};me=n;
+  }else{
+    if(!key||users[key].pass!==p)return $('e').textContent='Wrong username or password';
+    me=key;
+  }
+  save();view='feed';render();
+}
+function logout(){me=null;save();render()}
+
+function addPost(){
+  const t=$('txt').value.trim();if(!t)return;
+  if(t.length>280)return $('perr').textContent='Max 280 characters';
+  posts.unshift({id:Date.now(),user:me,text:t,time:Date.now(),likes:[],comments:[]});save();render()}
+function like(id){const p=posts.find(x=>x.id===id),i=p.likes.indexOf(me);i<0?p.likes.push(me):p.likes.splice(i,1);save();render()}
+function del(id){if(confirm('Delete this post?')){posts=posts.filter(p=>p.id!==id);save();render()}}
+function comment(id){
+  const el=$('c'+id),t=el.value.trim();if(!t)return;
+  posts.find(p=>p.id===id).comments.push({user:me,text:t.slice(0,200),time:Date.now()});save();render()}
+function follow(n){const f=users[me].following,i=f.indexOf(n);i<0?f.push(n):f.splice(i,1);save();render()}
+function saveBio(){users[me].bio=$('bio').value.trim().slice(0,150);save();render()}
+
+function postHTML(p){
+  const liked=p.likes.includes(me);
+  return `<div class="card post"><div class="row"><div class="left">${av(p.user)}<div><span class="name" onclick="go('profile','${esc(p.user)}')">${esc(p.user)}</span><div class="mute">${ago(p.time)} ago</div></div></div>
+    ${p.user===me?`<button class="link" onclick="del(${p.id})">Delete</button>`:''}</div>
+    <p>${esc(p.text)}</p>
+    <div class="row" style="justify-content:flex-start"><button class="link ${liked?'on':''}" onclick="like(${p.id})">${liked?'♥':'♡'} ${p.likes.length}</button><span class="mute">💬 ${p.comments.length}</span></div>
+    <div class="cm">${p.comments.map(c=>`<div class="c"><span class="name" onclick="go('profile','${esc(c.user)}')">${esc(c.user)}</span> ${esc(c.text)} <span class="mute">${ago(c.time)}</span></div>`).join('')}
+    <div class="row"><input id="c${p.id}" placeholder="Write a comment..." maxlength="200" style="margin:0" onkeydown="if(event.key==='Enter')comment(${p.id})"><button class="ghost" onclick="comment(${p.id})">Send</button></div></div></div>`}
+
+function feedView(){
+  const f=users[me].following;
+  let list=filter==='following'?posts.filter(p=>p.user===me||f.includes(p.user)):posts;
+  return `<div class="card"><textarea id="txt" rows="2" maxlength="280" placeholder="What's happening, ${esc(me)}?" oninput="$('cnt').textContent=this.value.length+'/280'"></textarea>
+    <div class="row"><span class="err" id="perr"></span><span class="mute" id="cnt">0/280</span></div><button onclick="addPost()">Post</button></div>
+    <div class="tabs"><button class="${filter==='all'?'on':''}" onclick="filter='all';render()">Everyone</button><button class="${filter==='following'?'on':''}" onclick="filter='following';render()">Following</button></div>`+
+    (list.map(postHTML).join('')||'<p class="mute">Nothing here yet. Follow some people from the People tab!</p>')}
+
+function peopleView(){
+  return `<h3>People</h3>`+Object.keys(users).filter(n=>n!==me).map(n=>{
+    const fol=users[me].following.includes(n);
+    return `<div class="card row"><div class="left">${av(n)}<div><span class="name" onclick="go('profile','${esc(n)}')">${esc(n)}</span><div class="mute">${esc(users[n].bio||'No bio yet')}</div></div></div>
+      <button class="${fol?'ghost':''}" onclick="follow('${esc(n)}')">${fol?'Following':'Follow'}</button></div>`}).join('')}
+
+function profileView(n){
+  const u=users[n];if(!u)return '<p class="mute">User not found.</p>';
+  const followers=Object.keys(users).filter(k=>users[k].following.includes(n)).length,mine=n===me,fol=users[me].following.includes(n);
+  return `<div class="card"><div class="left">${av(n,true)}<div><h2 style="margin:0">${esc(n)}</h2><div class="mute">${followers} follower${followers===1?'':'s'} · ${u.following.length} following</div></div></div>
+    ${mine?`<textarea id="bio" rows="2" maxlength="150" placeholder="Write a short bio" style="margin-top:12px">${esc(u.bio)}</textarea><button onclick="saveBio()">Save bio</button>`
+         :`<p>${esc(u.bio||'No bio yet')}</p><button class="${fol?'ghost':''}" onclick="follow('${esc(n)}')">${fol?'Following':'Follow'}</button>`}</div>`+
+    (posts.filter(p=>p.user===n).map(postHTML).join('')||'<p class="mute">No posts yet.</p>')}
+
+function authView(){
+  return `<div class="card" style="margin-top:30px"><h2 style="margin-top:0">Welcome to Chirp 🐦</h2>
+    <p class="mute">Demo accounts: Ava, Ben or Cleo (password: demo). Or register your own.</p>
+    <input id="un" placeholder="Username" autocomplete="username"><input id="pw" type="password" placeholder="Password" onkeydown="if(event.key==='Enter')login(false)">
+    <div class="err" id="e"></div><div class="row" style="justify-content:flex-start"><button onclick="login(false)">Log in</button><button class="ghost" onclick="login(true)">Register</button></div></div>`}
+
+function render(){
+  if(!me||!users[me]){$('nav').innerHTML='';$('main').innerHTML=authView();return}
+  $('nav').innerHTML=`<button class="ghost" onclick="go('feed')">Home</button><button class="ghost" onclick="go('people')">People</button><button class="ghost" onclick="go('profile','${esc(me)}')">@${esc(me)}</button><button class="link" onclick="logout()">Log out</button>`;
+  const v={feed:feedView,people:peopleView,profile:()=>profileView(arg)}[view];
+  const keep=$('txt')?$('txt').value:'';
+  $('main').innerHTML=v();
+  if(keep&&$('txt'))$('txt').value=keep;
+}
+render();
+</script>
+</body>
+</html>
